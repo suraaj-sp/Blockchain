@@ -26,4 +26,8 @@ add_value(last_transaction=get_last_blockchain_value(),transaction_amount=tx_amo
 tx_amount = get_user_input()
 add_value(tx_amount, get_last_blockchain_value())
 
-print(blockchain)
+for block in blockchain:
+    print("Outputting block...")
+    print(blockchain)
+
+print("Done")

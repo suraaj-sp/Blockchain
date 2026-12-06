@@ -1,18 +1,54 @@
+from functools import reduce
+import hashlib as hl
+import json
+from collections import OrderedDict
+from hash_util import hash_string_256, hash_block
+
 MINING_REWARD = 10
 
 genesis_block = {
     "Previous Hash": "",
     "Index": 0,
-    "Transactions": []
+    "Transactions": [],
+    "Proof":100
 }
 blockchain = [genesis_block]
 open_transactions = []
 owner = "MAX"
 participants = {"MAX"}
 
+def load_data():
+    with open("blockchain.txt", mode="r") as file:
+        file_content = file.readlines()
+        global blockchain
+        global open_transactions
+        blockchain = file_content[0]
+        open_transactions = file_content[1]
+
+load_data()
+
+def save_data():
+    with open("blockchain.txt", mode="w") as file:
+        file.write(json.dumps(blockchain))
+        file.write("\n")
+        file.write(json.dumps(open_transactions))
+
+def valid_proof(transactions, last_hash, proof):
+    guess = (str(transactions) + str(last_hash) + str(proof)).encode()
+    guess_hash = hl.sha256(guess).hexdigest()
+    print(guess_hash)
+    return guess_hash[0:2] == "00"
+
+def proof_of_work():
+    last_block = blockchain[-1]
+    last_hash = hash_block(last_block)
+    proof = 0
+    while not valid_proof(open_transactions, last_hash, proof):
+        proof += 1
+    return proof
 
 def hash_block(block):
-    return '-'.join([str(block[key]) for key in block])
+    return hl.sha256(json.dumps(block).encode()).hexdigest()
 
 
 def get_balance(participant):
@@ -29,11 +65,9 @@ def get_balance(participant):
         if tx["Sender"] == participant
     ]
     tx_sender.append(open_tx_sender)
+    print(tx_sender)
+    amount_sent = reduce(lambda tx_sum, tx_amt: tx_sum + tx_amt[0] if len(tx_amt) > 0 else 0, tx_sender, 0)
 
-    amount_sent = 0
-    for tx in tx_sender:
-        if len(tx) > 0:
-            amount_sent += sum(tx)
 
     # Amounts received: confirmed blocks only
     tx_recipient = [
@@ -45,10 +79,7 @@ def get_balance(participant):
         for block in blockchain
     ]
 
-    amount_received = 0
-    for tx in tx_recipient:
-        if len(tx) > 0:
-            amount_received += sum(tx)
+    amount_received = reduce(lambda tx_sum, tx_amt: tx_sum + tx_amt[0] if len(tx_amt) > 0 else 0, tx_recipient, 0)
 
     return amount_received - amount_sent
 
@@ -75,6 +106,7 @@ def add_transaction(recipient, sender=owner, amount=1.0):
         open_transactions.append(transaction)
         participants.add(sender)
         participants.add(recipient)
+        save_data()
         return True
     return False
 
@@ -83,6 +115,8 @@ def mine_block():
     global open_transactions
     last_block = blockchain[-1]
     hashed_block = hash_block(last_block)
+    proof = proof_of_work()
+
     reward_transaction = {
         "Sender": "Mining",
         "Recipient": owner,
@@ -93,10 +127,11 @@ def mine_block():
     block = {
         "Previous Hash": hashed_block,
         "Index": len(blockchain),
-        "Transactions": copied_transactions
+        "Transactions": copied_transactions,
+        "Proof":proof
     }
     blockchain.append(block)
-    open_transactions = []
+    save_data()
     return True
 
 
@@ -123,8 +158,13 @@ def verify_chain():
             continue
         if block["Previous Hash"] != hash_block(blockchain[index - 1]):
             return False
+        if not valid_proof(block["Transactions"][:-1], block["Previous Hash"],block["Proof"]):
+            print("Proof of work is invalid")
+            return False
     return True
 
+def verify_transactions():
+    return all([verify_transaction(tx) for tx in open_transactions])
 
 waiting_for_input = True
 
@@ -134,7 +174,7 @@ while waiting_for_input:
     print("2. Mine block")
     print("3. Output the blockchain blocks")
     print("4. Output participants")
-    print("5. Show balance")
+    print("5. Check Transaction Validity")
     print("h. Manipulate the chain")
     print("q. Quit")
     user_choice = get_user_choice()
@@ -158,7 +198,7 @@ while waiting_for_input:
         print(participants)
 
     elif user_choice == "5":
-        print("Balance of {}: {:6.2f}".format(owner, get_balance(owner)))
+        verify_transactions()
 
     elif user_choice == "h":
         if len(blockchain) >= 1:

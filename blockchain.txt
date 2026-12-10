@@ -1,0 +1,2 @@
+[{"Previous Hash": "", "Index": 0, "Transactions": [], "Proof": 100}, {"Previous Hash": "a1c96c6d1ba1c9ce2358f202e95fafbb4be6350e2ec80d6f330ec848db5ba70b", "Index": 1, "Transactions": [{"Sender": "Mining", "Recipient": "MAX", "Amount": 10}], "Proof": 277}]
+[]

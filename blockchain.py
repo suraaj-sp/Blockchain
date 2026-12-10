@@ -22,10 +22,11 @@ def load_data():
         file_content = file.readlines()
         global blockchain
         global open_transactions
-        blockchain = file_content[0]
-        open_transactions = file_content[1]
+        blockchain = [{"Previous Hash":block["Previous Hash"],"Index":block["Index"],"Proof":block["Proof"], "Transactions":[OrderedDict([('Sender',tx["Sender"]),("Recipient",tx["recipient"]),("Amount",tx["amount"])])for tx in block["Transactions"]]} for block in blockchain]
+        open_transactions = [[OrderedDict([('Sender',tx["Sender"]),("Recipient",tx["recipient"]),("Amount",tx["amount"])])for tx in block["Transactions"]] for block in blockchain]
 
-load_data()
+
+# load_data()
 
 def save_data():
     with open("blockchain.txt", mode="w") as file:
@@ -47,8 +48,6 @@ def proof_of_work():
         proof += 1
     return proof
 
-def hash_block(block):
-    return hl.sha256(json.dumps(block).encode()).hexdigest()
 
 
 def get_balance(participant):
@@ -97,11 +96,7 @@ def verify_transaction(transaction):
 
 def add_transaction(recipient, sender=owner, amount=1.0):
     """Adds a transaction to open_transactions if the sender can afford it."""
-    transaction = {
-        "Sender": sender,
-        "Recipient": recipient,
-        "Amount": amount
-    }
+    transaction = OrderedDict([('Sender',sender),("Recipient",recipient),("Amount",amount)])
     if verify_transaction(transaction):
         open_transactions.append(transaction)
         participants.add(sender)
@@ -190,6 +185,8 @@ while waiting_for_input:
     elif user_choice == "2":
         if mine_block():
             print("Block mined!")
+            open_transactions = []
+            save_data()
 
     elif user_choice == "3":
         print_blockchain_elements()

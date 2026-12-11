@@ -2,7 +2,10 @@ from functools import reduce
 import hashlib as hl
 import json
 from collections import OrderedDict
-from hash_util import hash_string_256, hash_block
+from webbrowser import open_new_tab
+
+from hash_util import hash_block
+import pickle
 
 MINING_REWARD = 10
 
@@ -18,21 +21,29 @@ owner = "MAX"
 participants = {"MAX"}
 
 def load_data():
-    with open("blockchain.txt", mode="r") as file:
-        file_content = file.readlines()
+    with open("blockchain.p", mode="rb") as file:
+        file_content = pickle.loads(file.read())
+        print(file_content)
         global blockchain
         global open_transactions
-        blockchain = [{"Previous Hash":block["Previous Hash"],"Index":block["Index"],"Proof":block["Proof"], "Transactions":[OrderedDict([('Sender',tx["Sender"]),("Recipient",tx["recipient"]),("Amount",tx["amount"])])for tx in block["Transactions"]]} for block in blockchain]
-        open_transactions = [[OrderedDict([('Sender',tx["Sender"]),("Recipient",tx["recipient"]),("Amount",tx["amount"])])for tx in block["Transactions"]] for block in blockchain]
+        blockchain = file_content["Chain"]
+        open_transactions = file_content["OT"]
+        # blockchain = [{"Previous Hash":block["Previous Hash"],"Index":block["Index"],"Proof":block["Proof"], "Transactions":[OrderedDict([('Sender',tx["Sender"]),("Recipient",tx["recipient"]),("Amount",tx["amount"])])for tx in block["Transactions"]]} for block in blockchain]
+        # open_transactions = [[OrderedDict([('Sender',tx["Sender"]),("Recipient",tx["recipient"]),("Amount",tx["amount"])])for tx in block["Transactions"]] for block in blockchain]
 
 
-# load_data()
+load_data()
 
 def save_data():
-    with open("blockchain.txt", mode="w") as file:
-        file.write(json.dumps(blockchain))
-        file.write("\n")
-        file.write(json.dumps(open_transactions))
+    with open("blockchain.p", mode="wb") as file:
+        # file.write(json.dumps(blockchain))
+        # file.write("\n")
+        # file.write(json.dumps(open_transactions))
+        save_data = {
+            "Chain":blockchain,
+            "OT":open_transactions
+        }
+        file.write(pickle.dumps(save_data))
 
 def valid_proof(transactions, last_hash, proof):
     guess = (str(transactions) + str(last_hash) + str(proof)).encode()

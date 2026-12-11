@@ -3,47 +3,54 @@ import hashlib as hl
 import json
 from collections import OrderedDict
 from webbrowser import open_new_tab
-
+from block import Block
 from hash_util import hash_block
 import pickle
+from transactions import Transactions
 
 MINING_REWARD = 10
 
-genesis_block = {
-    "Previous Hash": "",
-    "Index": 0,
-    "Transactions": [],
-    "Proof":100
-}
-blockchain = [genesis_block]
+blockchain = []
 open_transactions = []
 owner = "MAX"
 participants = {"MAX"}
 
 def load_data():
-    with open("blockchain.p", mode="rb") as file:
-        file_content = pickle.loads(file.read())
-        print(file_content)
-        global blockchain
-        global open_transactions
-        blockchain = file_content["Chain"]
-        open_transactions = file_content["OT"]
-        # blockchain = [{"Previous Hash":block["Previous Hash"],"Index":block["Index"],"Proof":block["Proof"], "Transactions":[OrderedDict([('Sender',tx["Sender"]),("Recipient",tx["recipient"]),("Amount",tx["amount"])])for tx in block["Transactions"]]} for block in blockchain]
-        # open_transactions = [[OrderedDict([('Sender',tx["Sender"]),("Recipient",tx["recipient"]),("Amount",tx["amount"])])for tx in block["Transactions"]] for block in blockchain]
+    global blockchain
+    global open_transactions
+    try:
+        with open("blockchain.txt", mode="r") as file:
+            file_content = file.readlines()
+            print(file_content)
 
+            # blockchain = file_content["Chain"]
+            # open_transactions = file_content["OT"]
+            blockchain = [Block(block["Index"],block["Previous Hash"], [OrderedDict([('Sender',tx["Sender"]),("Recipient",tx["recipient"]),("Amount",tx["amount"])])for tx in block["Transactions"]],block["Proof"],block["Timestamp"]) for block in blockchain]
+            open_transactions = [[OrderedDict([('Sender',tx["Sender"]),("Recipient",tx["recipient"]),("Amount",tx["amount"])])for tx in block["Transactions"]] for block in blockchain]
+    except (IOError,IndexError):
+        genesis_block = Block(0,"",[],100,0)
+        blockchain = [genesis_block]
+        open_transactions = []
+    finally:
+        print("Cleanup!")
 
-load_data()
+# load_data()
 
 def save_data():
-    with open("blockchain.p", mode="wb") as file:
-        # file.write(json.dumps(blockchain))
-        # file.write("\n")
-        # file.write(json.dumps(open_transactions))
-        save_data = {
-            "Chain":blockchain,
-            "OT":open_transactions
-        }
-        file.write(pickle.dumps(save_data))
+    try:
+        with open("blockchain.txt", mode="w") as file:
+            saveable_chain = [block.__dict__ for block in blockchain]
+            file.write(json.dumps(saveable_chain))
+            file.write("\n")
+            file.write(json.dumps(open_transactions))
+            # save_data = {
+            #     "Chain":blockchain,
+            #     "OT":open_transactions
+            # }
+            # file.write(pickle.dumps(save_data))
+    except (IOError, IndexError):
+        print("Saving failed!")
+
 
 def valid_proof(transactions, last_hash, proof):
     guess = (str(transactions) + str(last_hash) + str(proof)).encode()
@@ -65,7 +72,7 @@ def get_balance(participant):
     # Amounts sent: confirmed blocks + pending open transactions
     tx_sender = [
         [
-            tx["Amount"] for tx in block["Transactions"] if tx["Sender"] == participant
+            tx["Amount"] for tx in block.transactions if tx["Sender"] == participant
         ]
         for block in blockchain
     ]
@@ -83,7 +90,7 @@ def get_balance(participant):
     tx_recipient = [
         [
             tx["Amount"]
-            for tx in block["Transactions"]
+            for tx in block.transactions
             if tx["Recipient"] == participant
         ]
         for block in blockchain
@@ -130,14 +137,8 @@ def mine_block():
     }
     copied_transactions = open_transactions[:]
     copied_transactions.append(reward_transaction)
-    block = {
-        "Previous Hash": hashed_block,
-        "Index": len(blockchain),
-        "Transactions": copied_transactions,
-        "Proof":proof
-    }
+    block = Block(len(blockchain),hashed_block,copied_transactions,proof)
     blockchain.append(block)
-    save_data()
     return True
 
 
@@ -159,12 +160,12 @@ def print_blockchain_elements():
 
 
 def verify_chain():
-    for index, block in enumerate(blockchain):
+    for (index, block) in enumerate(blockchain):
         if index == 0:
             continue
-        if block["Previous Hash"] != hash_block(blockchain[index - 1]):
+        if block.previous_hash != hash_block(blockchain[index - 1]):
             return False
-        if not valid_proof(block["Transactions"][:-1], block["Previous Hash"],block["Proof"]):
+        if not valid_proof(block.transactions[:-1], block.previous_hash,block.proof):
             print("Proof of work is invalid")
             return False
     return True
@@ -181,7 +182,6 @@ while waiting_for_input:
     print("3. Output the blockchain blocks")
     print("4. Output participants")
     print("5. Check Transaction Validity")
-    print("h. Manipulate the chain")
     print("q. Quit")
     user_choice = get_user_choice()
 
@@ -207,14 +207,6 @@ while waiting_for_input:
 
     elif user_choice == "5":
         verify_transactions()
-
-    elif user_choice == "h":
-        if len(blockchain) >= 1:
-            blockchain[0] = {
-                "Previous Hash": "",
-                "Index": 0,
-                "Transactions": [{"Sender": "Chris", "Recipient": "Max", "Amount": 100}]
-            }
 
     elif user_choice == "q":
         waiting_for_input = False
